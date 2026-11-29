@@ -4,6 +4,8 @@ Universal video enhancer for any HTML5 `<video>` page (YouTube, TikTok, Vimeo, X
 
 Manifest V3 Chrome extension. Popup UI, `manifest.json` and the float-player badge all report **v5.2**.
 
+**VibeCoder / Developer:** Manjay Dongol · Nepal 🇳🇵 · [MIT License](LICENSE)
+
 ## What it does
 
 - **Accent themes:** four UI themes — **Lucid** (default teal→azure), **Crimson** `#FA1111`, **Ember** `#FA8611`, **Azure** `#1186FA` — retint the popup, floating player, OSD strip and HUD (buttons, sliders, glows, focus rings). Picked in `Session → Accent theme`, stored globally in `chrome.storage.local` (`ui_theme`), and applied live everywhere via `storage.onChanged` — no reload needed. Per-theme label colours are WCAG AA verified; Crimson/Azure fill active controls with a solid AA-safe colour instead of a gradient. A stale stored theme name (e.g. removed in an upgrade) resets to Lucid automatically.
@@ -103,3 +105,7 @@ Quick version: `chrome://extensions` → enable **Developer mode** → **Load un
 - v4.6: Videos tab with always-available quality sort + `Auto` rank + sticky picks + URL-inferred fallback.
 - v5.0: marks, resume, focus, gestures, gallery, Media Session, badge, export/import, fine speed control.
 - v5.2: four accent themes (Lucid/Crimson/Ember/Azure) with live application, AA-verified per-theme label colours, version strings synced.
+
+## License
+
+Released under the [MIT License](LICENSE). © 2026 Manjay Dongol (VibeCoder), Nepal — free to use, modify and redistribute with attribution.

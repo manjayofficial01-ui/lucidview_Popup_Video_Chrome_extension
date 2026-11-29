@@ -2,9 +2,11 @@
 
 Universal video enhancer for any HTML5 `<video>` page (YouTube, TikTok, Vimeo, X, Instagram, Twitch, and others).
 
-Manifest V3 Chrome extension. Popup UI reports **v5.1**; `manifest.json` version is **5.0**.
+Manifest V3 Chrome extension. Popup UI, `manifest.json` and the float-player badge all report **v5.2**.
 
 ## What it does
+
+- **Accent themes:** four UI themes — **Lucid** (default teal→azure), **Crimson** `#FA1111`, **Ember** `#FA8611`, **Azure** `#1186FA` — retint the popup, floating player, OSD strip and HUD (buttons, sliders, glows, focus rings). Picked in `Session → Accent theme`, stored globally in `chrome.storage.local` (`ui_theme`), and applied live everywhere via `storage.onChanged` — no reload needed. Per-theme label colours are WCAG AA verified; Crimson/Azure fill active controls with a solid AA-safe colour instead of a gradient. A stale stored theme name (e.g. removed in an upgrade) resets to Lucid automatically.
 
 - **Universal target + multi-video picker:** auto-detects the main `<video>`, lists every video on the page with measured quality (`8K / 4K / 1440p / 1080p / 720p / 480p / …` or `Auto` when metadata is hidden), play state, and on-screen size. Sort by quality high→low / low→high, screen size, playing-first, or page order. Filter chips: All / 720p+ / 1080p+ / 4K+. `Alt + Q` jumps to the best-quality video. Manual picks are sticky until the element leaves the DOM. Toolbar badge shows `●` / quality label when a video is ready (`background.js`).
 - **Float player:** detaches the target video into a draggable floating player with its own transport, A–B loop, 1/30s frame-step buttons, brightness/contrast/saturation sliders, Auto-Tone, and a Pop-to-PiP button.
@@ -23,6 +25,12 @@ Manifest V3 Chrome extension. Popup UI reports **v5.1**; `manifest.json` version
 - **OS integration:** Media Session API handlers (play/pause/seek) for keyboard media keys and lock-screen transport; on-page HUD toasts for every action; session meta panel (status / quality `W×H` / video count / resume point).
 - **Detached control window:** `↗ Float This Window` opens `popup.html?tabId=<id>` as a 388×680 popup bound to that tab, with 1.5s state / 4s video / 5s mark polling.
 
+## Screenshots
+
+| Theme picker (Session tab) | Crimson theme | Azure theme |
+|---|---|---|
+| ![Theme picker — Lucid active](screenshots/popup-themes.png) | ![Crimson theme on the Player tab](screenshots/popup-crimson.png) | ![Azure theme on the Session tab](screenshots/popup-azure.png) |
+
 ## Popup tabs
 
 | Tab | Contents |
@@ -32,7 +40,7 @@ Manifest V3 Chrome extension. Popup UI reports **v5.1**; `manifest.json` version
 | Videos | sort select, rescan `⟳`, quality filter chips, clickable video rows with `TARGET` tag |
 | Color | 5 grading sliders + Cinematic / Vivid / Warm / Noir / Auto Tone / Reset |
 | Audio | boost slider to 4.0× + Flat / Bass+ / Voice / Night |
-| Session | sleep chips, Wake Lock, Save Site Prefs, Export/Import, Float This Window, target-video meta |
+| Session | accent theme swatches, sleep chips, Wake Lock, Save Site Prefs, Export/Import, Float This Window, target-video meta |
 
 ## Keyboard shortcuts
 
@@ -70,7 +78,7 @@ Shortcuts are ignored while typing in inputs/textareas/contentEditable.
 
 ## Privacy
 
-All state stays in `chrome.storage.local` (`prefs_*`, `marks_*`, `resume_*`) plus popup `localStorage` for Videos-tab sort/filter. No analytics or remote endpoints observed in source. `<all_urls>` is used only to inject the content script into video pages.
+All state stays in `chrome.storage.local` (`prefs_*`, `marks_*`, `resume_*`, `ui_theme`) plus popup `localStorage` for Videos-tab sort/filter. No analytics or remote endpoints observed in source. `<all_urls>` is used only to inject the content script into video pages.
 
 ## Limitations (verified in code)
 
@@ -94,3 +102,4 @@ Quick version: `chrome://extensions` → enable **Developer mode** → **Load un
 - v4.3–v4.5: strip drag/visibility/anchoring fixes, saturation + volume rows, centred slider thumbs.
 - v4.6: Videos tab with always-available quality sort + `Auto` rank + sticky picks + URL-inferred fallback.
 - v5.0: marks, resume, focus, gestures, gallery, Media Session, badge, export/import, fine speed control.
+- v5.2: four accent themes (Lucid/Crimson/Ember/Azure) with live application, AA-verified per-theme label colours, version strings synced.

@@ -9,10 +9,19 @@
            with dual soft shadows, inset grooves, capsule gradient accents.
            Palette: canvas #0B0B0D · face #212227 · groove #0E0E11 · teal #3DE9C6 → azure #3D9BFF */
         :root {
-            --teal: #3de9c6;
-            --blue: #3d9bff;
+            /* Accent theme — JS overrides these per user selection (LV_THEMES in popup.js).
+               --grad is the text-bearing fill (solid for themes whose gradient can't hold
+               label text at 4.5:1); --capsule is the decorative slider gradient. */
+            --accent: #3de9c6;
+            --accent-2: #3d9bff;
+            --accent-text: #3de9c6;
+            --accent-rgb: 61, 233, 198;
+            --accent2-rgb: 61, 155, 255;
+            --teal: var(--accent);
+            --blue: var(--accent-2);
             --grad: linear-gradient(90deg, #3de9c6 0%, #3d9bff 100%);
-            --ink: #062028;                 /* dark text on gradient faces */
+            --capsule: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
+            --ink: #062028;                 /* label text on accent fills */
             --bg: #0b0b0d;
             --surface: #17181c;             /* module base */
             --face-hi: #24252b;             /* raised face, lit edge */
@@ -89,7 +98,7 @@
             font-weight: 800;
             color: var(--ink);
             letter-spacing: -0.5px;
-            box-shadow: 0 6px 18px rgba(61, 155, 255, 0.3), 0 2px 8px rgba(61, 233, 198, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+            box-shadow: 0 6px 18px rgba(var(--accent2-rgb), 0.3), 0 2px 8px rgba(var(--accent-rgb), 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.4);
             flex-shrink: 0;
         }
 
@@ -136,11 +145,11 @@
             flex-shrink: 0;
         }
         .status-orb.live {
-            color: var(--teal);
+            color: var(--accent-text);
         }
         .status-orb.live::before {
-            background: var(--teal);
-            box-shadow: 0 0 10px rgba(61, 233, 198, 0.8);
+            background: var(--accent-text);
+            box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.8);
         }
 
         .icon-btn {
@@ -160,7 +169,7 @@
             font-family: inherit;
             flex-shrink: 0;
         }
-        .icon-btn:hover { color: var(--teal); }
+        .icon-btn:hover { color: var(--accent-text); }
         .icon-btn:active { box-shadow: var(--press); transform: scale(0.94); }
 
         /* ---- Tabs ---- */
@@ -251,7 +260,7 @@
             background: var(--grad);
             color: var(--ink);
             font-weight: 750;
-            box-shadow: 0 4px 16px rgba(61, 155, 255, 0.35), 0 2px 8px rgba(61, 233, 198, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            box-shadow: 0 4px 16px rgba(var(--accent2-rgb), 0.35), 0 2px 8px rgba(var(--accent-rgb), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
         }
         .btn.on:hover { filter: brightness(1.06); }
         .btn.small { padding: 8px 10px; font-size: 11px; border-radius: 12px; }
@@ -302,7 +311,7 @@
             border-radius: 999px;
             background:
                 var(--groove)
-                linear-gradient(90deg, var(--teal), var(--blue))
+                var(--capsule)
                 left center / calc(var(--tw) / 2 + (100% - var(--tw)) * var(--p, 0)) 100%
                 no-repeat;
             box-shadow: var(--groove-sh);
@@ -319,7 +328,7 @@
             box-shadow:
                 0 0 0 2px rgba(11, 11, 13, 0.55),
                 0 2px 7px rgba(0, 0, 0, 0.5),
-                0 0 14px rgba(61, 155, 255, 0.3);
+                0 0 14px rgba(var(--accent2-rgb), 0.3);
             transition: transform .12s ease;
         }
         input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.1); }
@@ -329,7 +338,7 @@
             border-radius: 999px;
             background:
                 var(--groove)
-                linear-gradient(90deg, var(--teal), var(--blue))
+                var(--capsule)
                 left center / calc(var(--tw) / 2 + (100% - var(--tw)) * var(--p, 0)) 100%
                 no-repeat;
             box-shadow: var(--groove-sh);
@@ -340,7 +349,7 @@
             border: none;
             border-radius: 50%;
             background: var(--tc, var(--blue));
-            box-shadow: 0 0 0 2px rgba(11, 11, 13, 0.55), 0 2px 7px rgba(0, 0, 0, 0.5), 0 0 14px rgba(61, 155, 255, 0.3);
+            box-shadow: 0 0 0 2px rgba(11, 11, 13, 0.55), 0 2px 7px rgba(0, 0, 0, 0.5), 0 0 14px rgba(var(--accent2-rgb), 0.3);
         }
 
         /* ---- Chips ---- */
@@ -358,7 +367,7 @@
             border-radius: 12px;
             cursor: pointer;
             text-align: center;
-            transition: all .15s;
+            transition: color .15s, box-shadow .15s, transform .1s;
             box-shadow: var(--raise);
             font-family: inherit;
         }
@@ -368,7 +377,7 @@
             background: var(--grad);
             color: var(--ink);
             font-weight: 750;
-            box-shadow: 0 3px 12px rgba(61, 155, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            box-shadow: 0 3px 12px rgba(var(--accent2-rgb), 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35);
         }
         .chip.on-blue {
             color: var(--blue-soft);
@@ -390,6 +399,38 @@
             line-height: 1.55;
         }
         .hint b { color: var(--muted); font-weight: 650; }
+
+        /* ---- Accent theme swatches ---- */
+        .theme-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .theme-swatch {
+            background: linear-gradient(145deg, #222329, #1a1b20);
+            border: none;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 650;
+            padding: 8px 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            transition: color .15s, box-shadow .15s, transform .1s;
+            box-shadow: var(--raise);
+            font-family: inherit;
+        }
+        .theme-swatch:hover { color: var(--text); }
+        .theme-swatch:active { box-shadow: var(--press); transform: scale(0.96); }
+        .theme-swatch .sw {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+        }
+        .theme-swatch[aria-pressed="true"] {
+            color: var(--text);
+            box-shadow: var(--raise), 0 0 0 2px var(--accent-text);
+        }
 
         .kbd-list { display: flex; flex-direction: column; gap: 7px; }
         .kbd-row {
@@ -431,7 +472,7 @@
             transition: box-shadow .15s;
         }
         .bm-input:focus {
-            box-shadow: var(--groove-sh), 0 0 0 2px rgba(61, 233, 198, 0.25);
+            box-shadow: var(--groove-sh), 0 0 0 2px var(--accent-text);
         }
         .bm-input::placeholder { color: var(--dim); }
 
@@ -455,14 +496,14 @@
             font-family: "Cascadia Code", ui-monospace, monospace;
             font-size: 10.5px;
             font-weight: 700;
-            color: var(--teal);
+            color: var(--accent-text);
             background: var(--groove);
             box-shadow: var(--groove-sh);
             padding: 4px 8px;
             border-radius: 8px;
             cursor: pointer;
         }
-        .bm-time:hover { color: #7df0d9; }
+        .bm-time:hover { filter: brightness(1.15); }
 
         .bm-body { flex: 1; min-width: 0; cursor: pointer; }
         .bm-label {
@@ -537,7 +578,7 @@
             cursor: pointer;
             outline: none;
         }
-        .vs-select:focus { box-shadow: var(--groove-sh), 0 0 0 2px rgba(61, 233, 198, 0.25); }
+        .vs-select:focus { box-shadow: var(--groove-sh), 0 0 0 2px var(--accent-text); }
         .vs-select option { background: #17181c; color: var(--text); }
 
         .video-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
@@ -557,7 +598,7 @@
         .video-item:hover { background: linear-gradient(145deg, #212228, #1a1b20); }
         .video-item.active {
             background: linear-gradient(145deg, #1c2523, #161d1f);
-            box-shadow: var(--raise), inset 0 0 0 1px rgba(61, 233, 198, 0.45);
+            box-shadow: var(--raise), inset 0 0 0 1px var(--accent-text);
         }
 
         .q-badge {
@@ -600,7 +641,7 @@
             font-size: 9px;
             font-weight: 800;
             letter-spacing: 0.6px;
-            color: var(--teal);
+            color: var(--accent-text);
         }
 
         /* ---- Gallery ---- */
@@ -627,7 +668,7 @@
             display: block;
         }
         .gallery-item:hover {
-            box-shadow: var(--raise), 0 0 0 1px rgba(61, 233, 198, 0.45);
+            box-shadow: var(--raise), 0 0 0 1px var(--accent-text);
         }
         .gallery-empty {
             grid-column: span 2;
@@ -678,7 +719,7 @@
         <div class="logo">L</div>
         <div class="header-text">
             <h1>LucidView</h1>
-            <p>Universal Video Enhancer · v5.1</p>
+            <p>Universal Video Enhancer · v5.2</p>
         </div>
         <div class="status-orb" id="status-dot" title="Target video status">No video</div>
         <button class="icon-btn" id="detach-header-btn" title="Float this window">↗</button>
@@ -869,6 +910,17 @@
 
     <!-- ============ SESSION ============ -->
     <div id="panel-session" class="panel">
+        <div class="section">
+            <div class="section-title">Accent theme</div>
+            <div class="theme-row" id="theme-row">
+                <button class="theme-swatch" data-theme="lucid" aria-pressed="true"><span class="sw" style="background:linear-gradient(135deg, #3de9c6, #3d9bff)"></span>Lucid</button>
+                <button class="theme-swatch" data-theme="crimson" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg, #fa1111, #cc0b0b)"></span>Crimson</button>
+                <button class="theme-swatch" data-theme="ember" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg, #fa8611, #c96b0d)"></span>Ember</button>
+                <button class="theme-swatch" data-theme="azure" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg, #1186fa, #0b6bc9)"></span>Azure</button>
+            </div>
+            <p class="hint">Colours the buttons, sliders, floating player &amp; strip. Saved globally, applied live on every page.</p>
+        </div>
+
         <div class="section">
             <div class="section-title">Sleep timer</div>
             <div class="chip-row">

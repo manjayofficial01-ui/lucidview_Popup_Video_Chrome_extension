@@ -1,6 +1,9 @@
 /* =========================================================
-   LucidView Universal v5.0 — content.js
+   LucidView Universal v5.2 — content.js
    Fixed + upgraded build.
+   New (v5.2): accent themes — Lucid (default) / Crimson / Ember / Azure
+           across popup, floating player, OSD strip & HUD; stored in
+           chrome.storage.local "ui_theme", applied live via storage.onChanged.
    Fixes (v4.0): inverted vibrance matrix, dead A-B loop /
            frame-step buttons, dead float volume slider, wake-lock
            blocked without video, wake-lock re-acquire on tab
@@ -158,20 +161,30 @@ let overlayLastCheck = 0;
 let floatSyncPicture = null;   // hook into the floating player's Picture sliders
 
 /* ---------- Styles ---------- */
-/* ---------- v5.1 neumorphic slider painting ----------
-   Shared by the floating player and the in-player strip: the gradient capsule
-   fill is a background sized by --p (fill fraction), and --tc colours the
-   thumb so it reads as the rounded end-cap of the fill, sampled from the same
-   teal→azure gradient the CSS paints. */
+/* ---------- v5.2 accent themes + neumorphic slider painting ----------
+   One theme map, mirrored in popup.js. `ink` holds 4.5:1 on every --grad stop
+   and `text` 4.5:1 on groove/HUD faces (verified 2026-11-29); `solid` themes
+   fill text-bearing controls with a single AA-safe colour instead of a gradient. */
+const LV_THEMES = {
+  lucid:   { accent: '#3de9c6', accent2: '#3d9bff', text: '#3de9c6', rgb: [61, 233, 198],  rgb2: [61, 155, 255], ink: '#062028', fill: 'grad' },
+  crimson: { accent: '#fa1111', accent2: '#cc0b0b', text: '#ff5252', rgb: [250, 17, 17],  rgb2: [204, 11, 11],  ink: '#ffffff', fill: 'solid' },
+  ember:   { accent: '#fa8611', accent2: '#c96b0d', text: '#fa8611', rgb: [250, 134, 17], rgb2: [201, 107, 13], ink: '#1a0d02', fill: 'grad' },
+  azure:   { accent: '#1186fa', accent2: '#0b6bc9', text: '#3d9bff', rgb: [17, 134, 250], rgb2: [11, 107, 201], ink: '#04101f', fill: 'solid' }
+};
+LV_THEMES.crimson.solidColor = '#cc0b0b';
+LV_THEMES.azure.solidColor = '#1186fa';
+
+let lvThemeName = 'lucid';
+
 function lvPaintRange(r) {
   if (!r || r.type !== 'range') return;
+  const theme = LV_THEMES[lvThemeName] || LV_THEMES.lucid;
   const min = parseFloat(r.min) || 0;
   const max = parseFloat(r.max);
   const p = max > min ? (parseFloat(r.value) - min) / (max - min) : 0;
   const t = Math.min(1, Math.max(0, p));
   r.style.setProperty('--p', String(t));
-  const c1 = [61, 233, 198], c2 = [61, 155, 255]; // #3DE9C6 → #3D9BFF
-  const c = c1.map((v, i) => Math.round(v + (c2[i] - v) * t));
+  const c = theme.rgb.map((v, i) => Math.round(v + (theme.rgb2[i] - v) * t));
   r.style.setProperty('--tc', `rgb(${c[0]},${c[1]},${c[2]})`);
 }
 // One capture-phase listener covers user input on every slider we inject;
@@ -180,14 +193,63 @@ document.addEventListener('input', (e) => {
   if (e.target && e.target.type === 'range') lvPaintRange(e.target);
 }, true);
 
+/* ---------- Theme engine (content side) ----------
+   Writes the accent token set onto every injected root (float container,
+   in-player strip, HUD) — including roots created later, so builders call
+   lvThemeRoot() right after creating an element. Persisted choice lives in
+   chrome.storage.local `ui_theme` and is applied live via storage.onChanged. */
+function lvThemeRoot(el) {
+  if (!el || !el.style) return;
+  const theme = LV_THEMES[lvThemeName] || LV_THEMES.lucid;
+  const fillGrad = theme.fill === 'solid'
+    ? `linear-gradient(90deg, ${theme.solidColor} 0%, ${theme.solidColor} 100%)`
+    : `linear-gradient(90deg, ${theme.accent} 0%, ${theme.accent2} 100%)`;
+  el.style.setProperty('--accent', theme.accent);
+  el.style.setProperty('--accent-2', theme.accent2);
+  el.style.setProperty('--accent-text', theme.text);
+  el.style.setProperty('--accent-rgb', theme.rgb.join(','));
+  el.style.setProperty('--accent2-rgb', theme.rgb2.join(','));
+  el.style.setProperty('--ink', theme.ink);
+  el.style.setProperty('--grad', fillGrad);
+}
+
+function lvApplyContentTheme(name) {
+  if (!LV_THEMES[name]) return;
+  lvThemeName = name;
+  const roots = document.querySelectorAll('#lucid-float-container, #lucid-inplayer, #lucid-hud');
+  roots.forEach(lvThemeRoot);
+  roots.forEach(root => root.querySelectorAll('input[type=range]').forEach(lvPaintRange));
+}
+
+try {
+  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.get('ui_theme', (res) => {
+      if (chrome.runtime.lastError) return;
+      if (res && res.ui_theme) lvApplyContentTheme(res.ui_theme);
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.ui_theme) lvApplyContentTheme(changes.ui_theme.newValue);
+    });
+  }
+} catch (e) {}
+
 const floatStyles = document.createElement('style');
 floatStyles.textContent = `
-  /* v5.1 — dark neumorphic tokens, scoped to our own UI so host pages are
-     never affected (never put these on :root). */
+  /* v5.2 — dark neumorphic tokens, scoped to our own UI so host pages are
+     never affected (never put these on :root). Accent vars are overridden
+     per theme by lvThemeRoot() from chrome.storage (key "ui_theme"); --grad
+     is the text-bearing fill, --capsule the decorative slider gradient. */
   #lucid-float-container, #lucid-inplayer, #lucid-hud {
-    --teal: #3de9c6;
-    --blue: #3d9bff;
+    --accent: #3de9c6;
+    --accent-2: #3d9bff;
+    --accent-text: #3de9c6;
+    --accent-rgb: 61, 233, 198;
+    --accent2-rgb: 61, 155, 255;
+    --teal: var(--accent);
+    --blue: var(--accent-2);
     --grad: linear-gradient(90deg, #3de9c6 0%, #3d9bff 100%);
+    --capsule: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
+    --capsule-v: linear-gradient(to top, var(--accent) 0%, var(--accent-2) 100%);
     --ink: #062028;
     --face-hi: #24252b;
     --face-lo: #1c1d22;
@@ -225,22 +287,22 @@ floatStyles.textContent = `
   #lucid-float-container .header-left { display: flex; align-items: center; gap: 10px; }
   #lucid-float-container .title { font-weight: 600; font-size: 13.5px; letter-spacing: -0.2px; color: #f2f3f6; }
   #lucid-float-container .badge {
-    font-size: 9px; padding: 2px 8px; background: linear-gradient(90deg, #3de9c6, #3d9bff); color: #062028;
+    font-size: 9px; padding: 2px 8px; background: var(--grad); color: var(--ink);
     border-radius: 9999px; font-weight: 800; letter-spacing: 0.5px;
-    box-shadow: 0 2px 8px rgba(61,155,255,.35);
+    box-shadow: 0 2px 8px rgba(var(--accent2-rgb), .35);
   }
   #lucid-float-container .header-actions { display: flex; gap: 6px; }
   #lucid-float-container .h-btn {
     background: linear-gradient(145deg, var(--face-hi), var(--face-lo)); border: none; color: #c9cdd4;
     width: 30px; height: 30px; border-radius: 50%; font-size: 12px;
-    cursor: pointer; transition: all .15s cubic-bezier(0.4,0,0.2,1);
+    cursor: pointer; transition: color .15s cubic-bezier(0.4,0,0.2,1), box-shadow .15s cubic-bezier(0.4,0,0.2,1), transform .1s ease;
     display: flex; align-items: center; justify-content: center;
     box-shadow: var(--raise); font-family: inherit; font-weight: 600;
   }
-  #lucid-float-container .h-btn:hover { color: var(--teal); }
+  #lucid-float-container .h-btn:hover { color: var(--accent-text); }
   #lucid-float-container .h-btn:active { box-shadow: var(--press); transform: scale(0.94); }
   #lucid-float-container .h-btn.close:hover { background: #ff4d5e; color: white; }
-  #lucid-float-container .h-btn.on { color: var(--teal); text-shadow: 0 0 10px rgba(61,233,198,.5); }
+  #lucid-float-container .h-btn.on { color: var(--accent-text); text-shadow: 0 0 10px rgba(var(--accent-rgb),.5); }
   #lucid-float-container .lucid-video-wrapper {
     position: relative; background: #000; display: flex; align-items: center; justify-content: center;
     min-height: 180px; overflow: hidden;
@@ -276,7 +338,7 @@ floatStyles.textContent = `
   }
   #lucid-float-container input[type=range]::-webkit-slider-runnable-track {
     height: 12px; border: none; border-radius: 9999px;
-    background: var(--groove) linear-gradient(90deg, var(--teal), var(--blue))
+    background: var(--groove) var(--capsule)
       left center / calc(6px + (100% - 12px) * var(--p, 0)) 100% no-repeat;
     box-shadow: var(--groove-sh);
   }
@@ -284,19 +346,19 @@ floatStyles.textContent = `
     -webkit-appearance: none; appearance: none;
     width: 12px; height: 12px; border: none; border-radius: 50%;
     background: var(--tc, var(--blue)); margin-top: 0;
-    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 5px rgba(0,0,0,.5), 0 0 10px rgba(61,155,255,.3);
+    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 5px rgba(0,0,0,.5), 0 0 10px rgba(var(--accent2-rgb),.3);
     cursor: pointer;
   }
   #lucid-float-container input[type=range]::-moz-range-track {
     height: 12px; border: none; border-radius: 9999px;
-    background: var(--groove) linear-gradient(90deg, var(--teal), var(--blue))
+    background: var(--groove) var(--capsule)
       left center / calc(6px + (100% - 12px) * var(--p, 0)) 100% no-repeat;
     box-shadow: var(--groove-sh);
   }
   #lucid-float-container input[type=range]::-moz-range-thumb {
     width: 12px; height: 12px; border: none; border-radius: 50%;
     background: var(--tc, var(--blue));
-    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 5px rgba(0,0,0,.5), 0 0 10px rgba(61,155,255,.3);
+    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 5px rgba(0,0,0,.5), 0 0 10px rgba(var(--accent2-rgb),.3);
     cursor: pointer;
   }
   #lucid-float-container .vol-slider {
@@ -320,11 +382,11 @@ floatStyles.textContent = `
   #lucid-float-container .speed-btn {
     background: transparent; border: none; color: #9aa0a9; font-size: 11px;
     padding: 3px 10px; border-radius: 9999px; cursor: pointer; font-weight: 650;
-    transition: all .12s ease; font-family: inherit;
+    transition: color .12s ease; font-family: inherit;
   }
   #lucid-float-container .speed-btn.active {
-    background: linear-gradient(90deg, #3de9c6, #3d9bff); color: #062028; font-weight: 750;
-    box-shadow: 0 2px 8px rgba(61,155,255,.35), inset 0 1px 0 rgba(255,255,255,.35);
+    background: var(--grad); color: var(--ink); font-weight: 750;
+    box-shadow: 0 2px 8px rgba(var(--accent2-rgb),.35), inset 0 1px 0 rgba(255,255,255,.35);
   }
   #lucid-float-container .speed-btn:hover:not(.active) { color: #f2f3f6; }
   #lucid-float-container .ab-controls { display: flex; gap: 5px; align-items: center; font-size: 11px; }
@@ -335,8 +397,8 @@ floatStyles.textContent = `
   }
   #lucid-float-container .ab-btn:active { box-shadow: var(--press); }
   #lucid-float-container .ab-btn.active {
-    background: linear-gradient(90deg, #3de9c6, #3d9bff); color: #062028; font-weight: 750;
-    box-shadow: 0 2px 8px rgba(61,155,255,.35);
+    background: var(--grad); color: var(--ink); font-weight: 750;
+    box-shadow: 0 2px 8px rgba(var(--accent2-rgb),.35);
   }
   #lucid-hud {
     position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-8px);
@@ -348,7 +410,7 @@ floatStyles.textContent = `
     transition: opacity .22s ease, transform .22s ease; display: flex; gap: 8px; align-items: center;
   }
   #lucid-hud.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #lucid-hud .hud-accent { color: var(--teal); }
+  #lucid-hud .hud-accent { color: var(--accent-text); }
   #lucid-float-container .pic-row {
     display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap;
   }
@@ -369,14 +431,14 @@ floatStyles.textContent = `
     box-shadow: var(--raise); font-family: inherit;
   }
   #lucid-float-container .pic-row .pic-auto:active { box-shadow: var(--press); }
-  #lucid-float-container .pic-row .pic-auto:hover { color: var(--teal); }
+  #lucid-float-container .pic-row .pic-auto:hover { color: var(--accent-text); }
   #lucid-float-container .pic-row .pic-pip {
     background: linear-gradient(145deg, var(--face-hi), var(--face-lo)); border: none; color: #e8eaee;
     font-size: 10px; padding: 4px 10px; border-radius: 9999px; cursor: pointer; font-weight: 650;
     box-shadow: var(--raise); font-family: inherit;
   }
   #lucid-float-container .pic-row .pic-pip:active { box-shadow: var(--press); }
-  #lucid-float-container .pic-row .pic-pip:hover { color: var(--teal); }
+  #lucid-float-container .pic-row .pic-pip:hover { color: var(--accent-text); }
   /* ---- In-player control strip (FAB: collapsed circle → expanded panel) ---- */
   #lucid-inplayer {
     position: fixed; z-index: 2147483647;
@@ -400,13 +462,13 @@ floatStyles.textContent = `
   #lucid-inplayer .lucid-ip-fab {
     width: 38px; height: 38px; border-radius: 50%; border: none; padding: 0;
     background: linear-gradient(145deg, var(--face-hi), var(--face-lo));
-    color: var(--teal);
+    color: var(--accent-text);
     font-size: 16px; line-height: 1; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     box-shadow:
       0 0 0 1px rgba(255,255,255,.08),
       0 4px 14px rgba(0,0,0,.45),
-      0 0 18px rgba(61,233,198,.22);
+      0 0 18px rgba(var(--accent-rgb),.22);
     transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, color .18s, background .18s;
     flex-shrink: 0; position: relative; z-index: 2;
     font-family: inherit;
@@ -419,20 +481,20 @@ floatStyles.textContent = `
     box-shadow:
       0 0 0 1px rgba(255,255,255,.12),
       0 6px 18px rgba(0,0,0,.5),
-      0 0 22px rgba(61,155,255,.35);
+      0 0 22px rgba(var(--accent2-rgb),.35);
   }
   #lucid-inplayer .lucid-ip-fab:active {
     transform: scale(0.94);
-    box-shadow: var(--press), 0 0 12px rgba(61,233,198,.25);
+    box-shadow: var(--press), 0 0 12px rgba(var(--accent-rgb),.25);
   }
   /* Expanded: FAB becomes the collapse control and lights up */
   #lucid-inplayer[data-expanded="true"] .lucid-ip-fab,
   #lucid-inplayer.is-expanded .lucid-ip-fab {
-    background: linear-gradient(90deg, #3de9c6, #3d9bff);
-    color: #062028;
+    background: var(--grad);
+    color: var(--ink);
     box-shadow:
       0 0 0 1px rgba(255,255,255,.25),
-      0 6px 18px rgba(61,155,255,.4),
+      0 6px 18px rgba(var(--accent2-rgb),.4),
       inset 0 1px 0 rgba(255,255,255,.35);
     width: 32px; height: 32px; font-size: 13px;
   }
@@ -490,9 +552,9 @@ floatStyles.textContent = `
   #lucid-inplayer .lucid-ip-ctl:hover { color: #ffffff; }
   #lucid-inplayer .lucid-ip-ctl:active { box-shadow: var(--press); transform: scale(0.94); }
   #lucid-inplayer .lucid-ip-ctl.on {
-    background: linear-gradient(90deg, #3de9c6, #3d9bff);
-    color: #062028;
-    box-shadow: 0 2px 10px rgba(61,155,255,.4), inset 0 1px 0 rgba(255,255,255,.35);
+    background: var(--grad);
+    color: var(--ink);
+    box-shadow: 0 2px 10px rgba(var(--accent2-rgb),.4), inset 0 1px 0 rgba(255,255,255,.35);
   }
   /* Slim vertical slider — inset groove with a teal→azure capsule fill growing
      from the bottom; --p / --tc come from lvPaintRange. Kept exactly as wide
@@ -506,7 +568,7 @@ floatStyles.textContent = `
   }
   #lucid-inplayer input[type=range]::-webkit-slider-runnable-track {
     width: 14px; height: 100%; border: none; border-radius: 9999px;
-    background: var(--groove) linear-gradient(to top, var(--teal), var(--blue))
+    background: var(--groove) var(--capsule-v)
       left bottom / 100% calc(7px + (100% - 14px) * var(--p, 0)) no-repeat;
     box-shadow: var(--groove-sh);
   }
@@ -514,19 +576,19 @@ floatStyles.textContent = `
     -webkit-appearance: none; appearance: none;
     width: 14px; height: 14px; border: none; border-radius: 50%;
     background: var(--tc, var(--blue));
-    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 4px rgba(0,0,0,.5), 0 0 8px rgba(61,155,255,.3);
+    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 4px rgba(0,0,0,.5), 0 0 8px rgba(var(--accent2-rgb),.3);
     cursor: pointer;
   }
   #lucid-inplayer input[type=range]::-moz-range-track {
     width: 14px; border: none; border-radius: 9999px;
-    background: var(--groove) linear-gradient(to top, var(--teal), var(--blue))
+    background: var(--groove) var(--capsule-v)
       left bottom / 100% calc(7px + (100% - 14px) * var(--p, 0)) no-repeat;
     box-shadow: var(--groove-sh);
   }
   #lucid-inplayer input[type=range]::-moz-range-thumb {
     width: 14px; height: 14px; border: none; border-radius: 50%;
     background: var(--tc, var(--blue));
-    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 4px rgba(0,0,0,.5), 0 0 8px rgba(61,155,255,.3);
+    box-shadow: 0 0 0 2px rgba(11,11,13,.55), 0 1px 4px rgba(0,0,0,.5), 0 0 8px rgba(var(--accent2-rgb),.3);
     cursor: pointer;
   }
   #lucid-inplayer .lucid-ip-val {
@@ -541,7 +603,7 @@ floatStyles.textContent = `
     transition: color .15s, box-shadow .15s, transform .15s;
     box-shadow: var(--raise); font-family: inherit;
   }
-  #lucid-inplayer .lucid-ip-btn:hover { color: var(--teal); }
+  #lucid-inplayer .lucid-ip-btn:hover { color: var(--accent-text); }
   #lucid-inplayer .lucid-ip-btn:active { box-shadow: var(--press); transform: scale(0.94); }
 `;
 (document.head || document.documentElement).appendChild(floatStyles);
@@ -566,6 +628,7 @@ function showHUD(text, accent = '') {
   if (!hudEl) {
     hudEl = document.createElement('div');
     hudEl.id = 'lucid-hud';
+    lvThemeRoot(hudEl);
     (document.body || document.documentElement).appendChild(hudEl);
   }
   hudEl.innerHTML = accent
@@ -1587,6 +1650,7 @@ function buildOverlay() {
   if (overlayEl) return overlayEl;
   overlayEl = document.createElement('div');
   overlayEl.id = 'lucid-inplayer';
+  lvThemeRoot(overlayEl);
   overlayEl.innerHTML = `
     <button class="lucid-ip-fab" id="lucid-ip-fab" title="LucidView controls" aria-label="Expand LucidView controls">✨</button>
     <div class="lucid-ip-panel">
@@ -2194,7 +2258,7 @@ function startAmbientGlow(video, glowEl) {
     } catch (e) {
       // Cross-origin video: fall back to static brand glow
       ambientTainted = true;
-      glowEl.style.background = 'radial-gradient(ellipse at center, rgba(61,155,255,0.8) 0%, rgba(61,233,198,0.25) 60%, transparent 100%)';
+      glowEl.style.background = 'radial-gradient(ellipse at center, rgba(var(--accent2-rgb),0.8) 0%, rgba(var(--accent-rgb),0.25) 60%, transparent 100%)';
       stopAmbientGlow();
       return false;
     }
@@ -2256,12 +2320,13 @@ function createFloatingPlayer(video) {
 
   const container = document.createElement('div');
   container.id = 'lucid-float-container';
+  lvThemeRoot(container);
   container.innerHTML = `
     <div id="lucid-ambient-glow"></div>
     <div class="lucid-float-header">
       <div class="header-left">
         <span class="title">✨ Lucid Floating Player</span>
-        <span class="badge">v5.0</span>
+        <span class="badge">v5.2</span>
       </div>
       <div class="header-actions">
         <button class="h-btn" id="float-ambient" title="Ambient Glow">◉</button>
@@ -2391,7 +2456,7 @@ function createFloatingPlayer(video) {
 
   /* --- Resize (FIX: scoped listeners) --- */
   const resizeHandle = document.createElement('div');
-  resizeHandle.style.cssText = 'position:absolute; bottom:0; right:0; width:22px; height:22px; cursor:nwse-resize; z-index:10; border-bottom-right-radius:20px; background: linear-gradient(135deg, transparent 55%, #3d9bff 55%);';
+  resizeHandle.style.cssText = 'position:absolute; bottom:0; right:0; width:22px; height:22px; cursor:nwse-resize; z-index:10; border-bottom-right-radius:20px; background: linear-gradient(135deg, transparent 55%, var(--accent-2) 55%);';
   container.appendChild(resizeHandle);
 
   resizeHandle.addEventListener('mousedown', (e) => {
@@ -2486,7 +2551,7 @@ function createFloatingPlayer(video) {
 
   container.querySelector('#float-loop').onclick = (e) => {
     video.loop = !video.loop;
-    e.target.style.color = video.loop ? '#3de9c6' : '';
+    e.target.style.color = video.loop ? 'var(--accent-text)' : '';
   };
 
   container.querySelector('#float-screenshot').onclick = () => captureScreenshot(video);

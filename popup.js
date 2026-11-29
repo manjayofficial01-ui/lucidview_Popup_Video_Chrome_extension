@@ -1,20 +1,36 @@
-/* LucidView v5.0 — popup.js
+/* LucidView v5.2 — popup.js
    Adds: marks/bookmarks, frame gallery, focus mode, transport, speed chips,
-   settings export/import, richer status, toasts. Keeps demo mode + detached window. */
+   settings export/import, richer status, toasts. Keeps demo mode + detached window.
+   v5.2: accent themes (Lucid/Crimson/Ember/Azure) — global, applied live. */
+
+/* ---------- Accent themes ----------
+   One map, mirrored in content.js. `ink` must hold 4.5:1 on every --grad stop
+   and `text` 4.5:1 on groove/HUD faces (verified 2026-11-29); `solid` themes
+   fill text-bearing controls with a single AA-safe colour instead of a gradient. */
+const LV_THEMES = {
+    lucid:   { accent: '#3de9c6', accent2: '#3d9bff', text: '#3de9c6', rgb: [61, 233, 198],  rgb2: [61, 155, 255], ink: '#062028', fill: 'grad' },
+    crimson: { accent: '#fa1111', accent2: '#cc0b0b', text: '#ff5252', rgb: [250, 17, 17],  rgb2: [204, 11, 11],  ink: '#ffffff', fill: 'solid' },
+    ember:   { accent: '#fa8611', accent2: '#c96b0d', text: '#fa8611', rgb: [250, 134, 17], rgb2: [201, 107, 13], ink: '#1a0d02', fill: 'grad' },
+    azure:   { accent: '#1186fa', accent2: '#0b6bc9', text: '#3d9bff', rgb: [17, 134, 250], rgb2: [11, 107, 201], ink: '#04101f', fill: 'solid' }
+};
+LV_THEMES.crimson.solidColor = '#cc0b0b';
+LV_THEMES.azure.solidColor = '#1186fa';
+
+let lvThemeName = 'lucid';
 
 /* ---------- v5.1 neumorphic slider painting ----------
    The gradient "capsule" fill is a background sized by --p (fill fraction);
    --tc colours the thumb so it reads as the rounded end-cap of the fill,
-   sampled from the same teal→azure gradient the CSS paints. */
+   sampled from the same accent gradient the CSS paints. */
 function lvPaintRange(r) {
     if (!r || r.type !== 'range') return;
+    const theme = LV_THEMES[lvThemeName] || LV_THEMES.lucid;
     const min = parseFloat(r.min) || 0;
     const max = parseFloat(r.max);
     const p = max > min ? (parseFloat(r.value) - min) / (max - min) : 0;
     const t = Math.min(1, Math.max(0, p));
     r.style.setProperty('--p', String(t));
-    const c1 = [61, 233, 198], c2 = [61, 155, 255]; // #3DE9C6 → #3D9BFF
-    const c = c1.map((v, i) => Math.round(v + (c2[i] - v) * t));
+    const c = theme.rgb.map((v, i) => Math.round(v + (theme.rgb2[i] - v) * t));
     r.style.setProperty('--tc', `rgb(${c[0]},${c[1]},${c[2]})`);
 }
 // One delegated listener covers every slider's user input; programmatic
@@ -22,6 +38,69 @@ function lvPaintRange(r) {
 document.addEventListener('input', (e) => {
     if (e.target && e.target.type === 'range') lvPaintRange(e.target);
 }, true);
+
+/* ---------- Theme engine ----------
+   Writes the token set onto :root, repaints every slider, and persists the
+   choice globally (chrome.storage.local `ui_theme`; localStorage in demo). */
+function lvApplyTheme(name, { persist = false } = {}) {
+    const theme = LV_THEMES[name];
+    if (!theme) return;
+    lvThemeName = name;
+    const rootStyle = document.documentElement.style;
+    const fillGrad = theme.fill === 'solid'
+        ? `linear-gradient(90deg, ${theme.solidColor} 0%, ${theme.solidColor} 100%)`
+        : `linear-gradient(90deg, ${theme.accent} 0%, ${theme.accent2} 100%)`;
+    rootStyle.setProperty('--accent', theme.accent);
+    rootStyle.setProperty('--accent-2', theme.accent2);
+    rootStyle.setProperty('--accent-text', theme.text);
+    rootStyle.setProperty('--accent-rgb', theme.rgb.join(', '));
+    rootStyle.setProperty('--accent2-rgb', theme.rgb2.join(', '));
+    rootStyle.setProperty('--ink', theme.ink);
+    rootStyle.setProperty('--grad', fillGrad);
+    document.querySelectorAll('input[type=range]').forEach(lvPaintRange);
+    document.querySelectorAll('.theme-swatch').forEach(sw =>
+        sw.setAttribute('aria-pressed', String(sw.dataset.theme === name)));
+    if (persist) {
+        try {
+            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+                chrome.storage.local.set({ ui_theme: name });
+            } else {
+                localStorage.setItem('ui_theme', name);
+            }
+        } catch (e) {}
+    }
+}
+
+function lvLoadTheme() {
+    const apply = (name) => {
+        if (name && LV_THEMES[name]) { lvApplyTheme(name); return; }
+        if (name) {
+            // Stored theme no longer exists (e.g. removed in an upgrade) — reset it.
+            try {
+                if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+                    chrome.storage.local.set({ ui_theme: 'lucid' });
+                } else {
+                    localStorage.setItem('ui_theme', 'lucid');
+                }
+            } catch (e) {}
+            document.querySelectorAll('.theme-swatch').forEach(sw =>
+                sw.setAttribute('aria-pressed', String(sw.dataset.theme === 'lucid')));
+        }
+    };
+    try {
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.get('ui_theme', (res) => {
+                if (chrome.runtime.lastError) return;
+                apply(res && res.ui_theme);
+            });
+            chrome.storage.onChanged.addListener((changes, area) => {
+                if (area === 'local' && changes.ui_theme) apply(changes.ui_theme.newValue);
+            });
+        } else {
+            apply(localStorage.getItem('ui_theme'));
+        }
+    } catch (e) {}
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     const getEl = (id) => document.getElementById(id);
@@ -38,6 +117,12 @@ document.addEventListener('DOMContentLoaded', () => {
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
+
+    /* ---------- Accent theme ---------- */
+    lvLoadTheme();
+    document.querySelectorAll('.theme-swatch').forEach(sw => {
+        sw.addEventListener('click', () => lvApplyTheme(sw.dataset.theme, { persist: true }));
+    });
 
     /* ---------- Tabs ---------- */
     document.querySelectorAll('.tab').forEach(tab => {

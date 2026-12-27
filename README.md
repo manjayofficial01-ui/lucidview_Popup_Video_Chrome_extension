@@ -4,7 +4,7 @@ Universal video enhancer for any HTML5 `<video>` page (YouTube, TikTok, Vimeo, X
 
 Manifest V3 Chrome extension. Popup UI, `manifest.json` and the float-player badge all report **v5.2**.
 
-**VibeCoder / Developer:** Manjay Dongol · Nepal 🇳🇵 · [MIT License](LICENSE)
+**VibeCoder / Developer:** Manjay Dongol · Nepal 🇳🇵 · [MITNC-1.0 License](LICENSE)
 
 ## What it does
 
@@ -108,4 +108,4 @@ Quick version: `chrome://extensions` → enable **Developer mode** → **Load un
 
 ## License
 
-Released under the [MIT License](LICENSE). © 2026 Manjay Dongol (VibeCoder), Nepal — free to use, modify and redistribute with attribution.
+Released under the [MITNC-1.0 License](LICENSE). © 2026 Manjay Dongol (VibeCoder), Nepal — free to use, modify and redistribute with attribution.
